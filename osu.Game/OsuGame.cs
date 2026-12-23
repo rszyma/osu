@@ -1848,6 +1848,10 @@ namespace osu.Game
                     break;
             }
 
+            // Players log their own state.
+            if (newScreen is not Player)
+                Host.LogGameState(newScreen is PlayerLoader ? "loading" : "menu");
+
             if (current != null)
             {
                 OverlayActivationMode.UnbindFrom(current.OverlayActivationMode);

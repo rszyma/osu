@@ -16,6 +16,7 @@ using osu.Framework.Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Logging;
+using osu.Framework.Platform;
 using osu.Framework.Screens;
 using osu.Framework.Threading;
 using osu.Game.Audio;
@@ -140,6 +141,9 @@ namespace osu.Game.Screens.Play
 
         [Resolved]
         private OsuGameBase game { get; set; }
+
+        [Resolved]
+        private GameHost host { get; set; }
 
         public GameplayState GameplayState { get; private set; }
 
@@ -563,6 +567,10 @@ namespace osu.Game.Screens.Play
 
             localUserPlaying.Value = playingState.Value == LocalUserPlayingState.Playing;
             OverlayActivationMode.Value = playingState.Value == LocalUserPlayingState.Playing ? OverlayActivation.Disabled : OverlayActivation.UserTriggered;
+
+            // Unlike the state above, this is also for replays. OsuGame logs the state of the other screens.
+            if (this.IsCurrentScreen())
+                host.LogGameState(DrawableRuleset.IsPaused.Value ? "paused" : DrawableRuleset.HasReplayLoaded.Value ? "replay" : "playing");
         }
 
         private void updateSampleDisabledState()
