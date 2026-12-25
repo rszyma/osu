@@ -9,7 +9,9 @@ using osu.Framework.Extensions.Color4Extensions;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
 using osu.Framework.Graphics.Effects;
+using osu.Framework.Graphics.Rendering;
 using osu.Framework.Graphics.Shapes;
+using osu.Framework.Input;
 using osu.Game.Configuration;
 using osu.Game.Rulesets.Objects.Legacy;
 using osu.Game.Rulesets.Osu.Skinning;
@@ -53,6 +55,23 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
         private Bindable<float> userCursorScale = null!;
         private Bindable<bool> autoCursorScale = null!;
 
+        /// <summary>
+        /// Whether the parent moves this cursor to the mouse position, so that it can be drawn at the position at the time of drawing.
+        /// </summary>
+        public bool FollowsMouse { get; init; }
+
+        [Resolved(canBeNull: true)]
+        private ILateMousePosition lateMousePosition { get; set; }
+
+        [Resolved(canBeNull: true)]
+        private IGameplayClock gameplayClock { get; set; }
+
+        private IBindable<bool> isPaused;
+
+        private OsuInputManager inputManager;
+
+        private Vector2? lastAppliedMousePosition;
+
         [Resolved(canBeNull: true)]
         private GameplayState state { get; set; }
 
@@ -86,7 +105,44 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
         {
             base.LoadComplete();
             cursorScale.Value = CalculateCursorScale();
+
+            if (lateMousePosition != null && FollowsMouse)
+            {
+                inputManager = GetContainingInputManager() as OsuInputManager;
+
+                // this does not update while paused.
+                isPaused = gameplayClock?.IsPaused.GetBoundCopy();
+                isPaused?.BindValueChanged(_ => Invalidate(Invalidation.DrawNode));
+            }
         }
+
+        protected override void Update()
+        {
+            base.Update();
+
+            if (inputManager != null && AppliedMousePosition != lastAppliedMousePosition)
+            {
+                lastAppliedMousePosition = AppliedMousePosition;
+                Invalidate(Invalidation.DrawNode);
+            }
+        }
+
+        /// <summary>
+        /// The mouse position at which this cursor is, or <c>null</c> if it is not at the position of the user's mouse
+        /// (for instance in replays, while paused, or when a mod moves the cursor).
+        /// </summary>
+        internal Vector2? AppliedMousePosition
+        {
+            get
+            {
+                if (inputManager is not { UseParentInput: true, AllowUserCursorMovement: true, ReplayInputHandler: null } || isPaused?.Value == true)
+                    return null;
+
+                return lateMousePosition.Applied == inputManager.CurrentState.Mouse.Position ? lateMousePosition.Applied : null;
+            }
+        }
+
+        protected override DrawNode CreateDrawNode() => inputManager != null ? new LateDrawNode(this) : base.CreateDrawNode();
 
         protected virtual Drawable CreateCursorContent() => cursorScaleContainer = new Container
         {
@@ -131,6 +187,51 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
         /// Get the scale applicable to the ActiveCursor based on a beatmap's circle size.
         /// </summary>
         public static float GetScaleForCircleSize(float circleSize) => 1.8f * LegacyRulesetExtensions.CalculateScaleFromCircleSize(circleSize);
+
+        /// <summary>
+        /// Draws the cursor where the mouse is at the time of drawing.
+        /// </summary>
+        private class LateDrawNode : CompositeDrawableDrawNode
+        {
+            protected new OsuCursor Source => (OsuCursor)base.Source;
+
+            private readonly ILateMousePosition lateMousePosition;
+
+            private Vector2? appliedPosition;
+
+            public LateDrawNode(OsuCursor source)
+                : base(source)
+            {
+                lateMousePosition = source.lateMousePosition;
+            }
+
+            public override void ApplyState()
+            {
+                base.ApplyState();
+                appliedPosition = Source.AppliedMousePosition;
+            }
+
+            // the opaque interior is drawn earlier, so it could end up at a different position than the rest.
+            protected override bool CanDrawOpaqueInterior => appliedPosition == null && base.CanDrawOpaqueInterior;
+
+            protected override void Draw(IRenderer renderer)
+            {
+                if (appliedPosition is not Vector2 applied)
+                {
+                    base.Draw(renderer);
+                    return;
+                }
+
+                // without the pass for opaque interiors, the children do not have a valid depth.
+                renderer.PushDepthInfo(new DepthInfo(depthTest: false, writeDepth: false));
+                renderer.PushScreenSpaceOffset((lateMousePosition.Latest ?? applied) - applied);
+
+                base.Draw(renderer);
+
+                renderer.PopScreenSpaceOffset();
+                renderer.PopDepthInfo();
+            }
+        }
 
         private partial class DefaultCursor : SkinnableCursor
         {

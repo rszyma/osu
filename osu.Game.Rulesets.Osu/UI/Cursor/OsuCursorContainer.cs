@@ -22,7 +22,7 @@ namespace osu.Game.Rulesets.Osu.UI.Cursor
     {
         public new OsuCursor ActiveCursor => (OsuCursor)base.ActiveCursor;
 
-        protected override Drawable CreateCursor() => new OsuCursor();
+        protected override Drawable CreateCursor() => new OsuCursor { FollowsMouse = true };
         protected override Container<Drawable> Content => fadeContainer;
 
         private readonly Container<Drawable> fadeContainer;
