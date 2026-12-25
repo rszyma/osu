@@ -179,6 +179,7 @@ namespace osu.Game.Rulesets.UI
             InternalChild = frameStabilityContainer = new FrameStabilityContainer(GameplayStartTime)
             {
                 FrameStablePlayback = FrameStablePlayback,
+                InputManager = KeyBindingInputManager,
                 Children = new Drawable[]
                 {
                     FrameStableComponents,

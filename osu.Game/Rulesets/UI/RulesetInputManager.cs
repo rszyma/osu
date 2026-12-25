@@ -118,13 +118,15 @@ namespace osu.Game.Rulesets.UI
                 if (replayInputHandler != null)
                     RemoveHandler(replayInputHandler);
 
+                // set first, as input held due to `DeferParentInput` is applied by this and should be reset below.
+                UseParentInput = value == null;
+
                 // ensures that all replay keys are released, that the last replay state is correctly cleared,
                 // and that all user-pressed keys are released, so that the replay handler may trigger them itself
                 // setting `UseParentInput` will only sync releases (https://github.com/ppy/osu-framework/blob/17d65f476d51cc5f2aaea818534f8fbac47e5fe6/osu.Framework/Input/PassThroughInputManager.cs#L179-L182)
                 new ReplayStateReset().Apply(CurrentState, this);
 
                 replayInputHandler = value;
-                UseParentInput = replayInputHandler == null;
 
                 if (replayInputHandler != null)
                     AddHandler(replayInputHandler);
@@ -145,12 +147,6 @@ namespace osu.Game.Rulesets.UI
                 case MouseDownEvent:
                     if (mouseDisabled.Value)
                         return true; // importantly, block upwards propagation so global bindings also don't fire.
-
-                    break;
-
-                case MouseUpEvent mouseUp:
-                    if (!CurrentState.Mouse.IsPressed(mouseUp.Button))
-                        return false;
 
                     break;
             }

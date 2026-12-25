@@ -7,6 +7,7 @@ using osu.Framework.Allocation;
 using osu.Framework.Audio;
 using osu.Framework.Timing;
 using osu.Game.Beatmaps;
+using osu.Game.Rulesets.Judgements;
 using osu.Game.Rulesets.Osu.Objects;
 using osu.Game.Rulesets.Osu.Replays;
 using osu.Game.Rulesets.Osu.UI;
@@ -19,6 +20,8 @@ namespace osu.Game.Rulesets.Osu.Tests
     public partial class TestSceneReplayRecording : PlayerTestScene
     {
         protected override Ruleset CreatePlayerRuleset() => new OsuRuleset();
+
+        protected override TestPlayer CreatePlayer(Ruleset ruleset) => new TestPlayer(showResults: false);
 
         [Resolved]
         private AudioManager audioManager { get; set; } = null!;
@@ -53,6 +56,13 @@ namespace osu.Game.Rulesets.Osu.Tests
         protected override WorkingBeatmap CreateWorkingBeatmap(IBeatmap beatmap, Storyboard? storyboard = null) =>
             new ClockBackedTestWorkingBeatmap(beatmap, storyboard, new FramedClock(new ManualClock { Rate = 1 }), audioManager);
 
+        [SetUp]
+        public void SetUp() => Schedule(() =>
+        {
+            foreach (var key in InputManager.CurrentState.Keyboard.Keys)
+                InputManager.ReleaseKey(key);
+        });
+
         [Test]
         public void TestRecording()
         {
@@ -86,6 +96,73 @@ namespace osu.Game.Rulesets.Osu.Tests
             AddStep("press X", () => InputManager.PressKey(Key.X));
             AddStep("release X", () => InputManager.ReleaseKey(Key.X));
             AddAssert("right button press recorded to replay", () => Player.Score.Replay.Frames.OfType<OsuReplayFrame>().Any(f => f.Actions.SequenceEqual([OsuAction.RightButton])));
+        }
+
+        [Test]
+        public void TestPressJudgedWithTimeOfCurrentFrame()
+        {
+            JudgementResult? result = null;
+            double frameTime = 0;
+
+            seekTo(5000);
+            AddStep("move cursor to circle", () => InputManager.MoveMouseTo(Player.DrawableRuleset.Playfield.HitObjectContainer.AliveObjects.Single()));
+            AddStep("store judgement and time of its frame", () => Player.DrawableRuleset.NewResult += r =>
+            {
+                result = r;
+                SchedulerAfterChildren.Add(() => frameTime = Player.DrawableRuleset.FrameStableClock.CurrentTime);
+            });
+            AddStep("advance time and press key", () =>
+            {
+                Player.GameplayClockContainer.Seek(Player.DrawableRuleset.FrameStableClock.CurrentTime + 10);
+                InputManager.PressKey(Key.X);
+            });
+            AddUntilStep("object hit", () => result?.IsHit, () => Is.True);
+            AddAssert("judged with time of current frame", () => result!.TimeAbsolute, () => Is.EqualTo(frameTime));
+            AddAssert("press recorded at time of judgement",
+                () => Player.Score.Replay.Frames.OfType<OsuReplayFrame>().First(f => f.Actions.SequenceEqual([OsuAction.RightButton])).Time,
+                () => Is.EqualTo(result!.TimeAbsolute));
+        }
+
+        [Test]
+        public void TestPressDuringSlowFrameNotMissed()
+        {
+            JudgementResult? result = null;
+
+            seekTo(5000);
+            AddStep("move cursor to circle", () => InputManager.MoveMouseTo(Player.DrawableRuleset.Playfield.HitObjectContainer.AliveObjects.Single()));
+            AddStep("store judgement", () => Player.DrawableRuleset.NewResult += r => result = r);
+            AddStep("advance time past hit window and press key", () =>
+            {
+                Player.GameplayClockContainer.Seek(Player.DrawableRuleset.FrameStableClock.CurrentTime + 500);
+                InputManager.PressKey(Key.X);
+            });
+            AddUntilStep("circle hit", () => result?.IsHit, () => Is.True);
+        }
+
+        [Test]
+        public void TestPressBeforePauseInSameFrame()
+        {
+            JudgementResult? result = null;
+
+            seekTo(5000);
+            AddStep("move cursor to circle", () => InputManager.MoveMouseTo(Player.DrawableRuleset.Playfield.HitObjectContainer.AliveObjects.Single()));
+            AddStep("store judgement", () => Player.DrawableRuleset.NewResult += r => result = r);
+            AddStep("press key and pause", () =>
+            {
+                bool pauseRequested = false;
+
+                InputManager.PressKey(Key.X);
+
+                // runs after the input manager has handled the key, but before gameplay is updated.
+                Player.OnUpdate += _ =>
+                {
+                    if (!pauseRequested)
+                        Player.Pause();
+                    pauseRequested = true;
+                };
+            });
+            AddUntilStep("paused", () => Player.GameplayClockContainer.IsPaused.Value);
+            AddAssert("circle hit", () => result?.IsHit, () => Is.True);
         }
 
         private void seekTo(double time)

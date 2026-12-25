@@ -9,6 +9,7 @@ using osu.Framework.Bindables;
 using osu.Framework.Development;
 using osu.Framework.Graphics;
 using osu.Framework.Graphics.Containers;
+using osu.Framework.Input;
 using osu.Framework.Logging;
 using osu.Framework.Timing;
 using osu.Game.Input.Handlers;
@@ -25,6 +26,11 @@ namespace osu.Game.Rulesets.UI
     public sealed partial class FrameStabilityContainer : Container, IHasReplayHandler, IFrameStableClock
     {
         public ReplayInputHandler? ReplayInputHandler { get; set; }
+
+        /// <summary>
+        /// The input manager of gameplay. User input is handled by it after the clock has advanced, so that it is judged with the time of the current frame.
+        /// </summary>
+        public PassThroughInputManager? InputManager { get; init; }
 
         private int invalidBassTimeLogCount;
 
@@ -117,11 +123,30 @@ namespace osu.Game.Rulesets.UI
                 if (state == PlaybackState.NotValid)
                     break;
 
-                base.UpdateSubTree();
-                UpdateSubTreeMasking();
+                updateChildren();
+
+                if (InputManager?.HasDeferredInput == true)
+                {
+                    // Input is handled after everything else which happens up to the current time (most importantly misses of objects which can no longer be hit).
+                    // This matches the order in which a replay of it is played back.
+                    InputManager.ApplyDeferredInput();
+
+                    // Show the outcome in this frame. No more time elapses for children.
+                    framedClock.ProcessFrame();
+                    updateChildren();
+                }
             } while (state == PlaybackState.RequiresCatchUp && stopwatch.ElapsedMilliseconds < max_catchup_milliseconds);
 
+            // While children are not updated (ie. when paused), there is no later point at which held input would be handled.
+            InputManager?.DeferParentInput = state != PlaybackState.NotValid;
+
             return true;
+        }
+
+        private void updateChildren()
+        {
+            base.UpdateSubTree();
+            UpdateSubTreeMasking();
         }
 
         private void updateClock()
