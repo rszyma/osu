@@ -44,5 +44,18 @@ namespace osu.Game.Tests.Input
             AddAssert("action is integer", () => keyBinding.Action, () => Is.EqualTo((int)action));
             AddAssert("action unmaps correctly", () => keyBinding.GetAction(rulesets), () => Is.EqualTo(action));
         }
+
+        [Test]
+        public void TestCombinationFollowsChanges()
+        {
+            var binding = new RealmKeyBinding(GlobalAction.Back, new KeyCombination(InputKey.Control, InputKey.Z));
+            Assert.That(binding.KeyCombination, Is.EqualTo(new KeyCombination(InputKey.Control, InputKey.Z)));
+
+            binding.KeyCombination = new KeyCombination(InputKey.X);
+            Assert.That(binding.KeyCombination, Is.EqualTo(new KeyCombination(InputKey.X)));
+
+            binding.KeyCombinationString = new KeyCombination(InputKey.C).ToString();
+            Assert.That(binding.KeyCombination, Is.EqualTo(new KeyCombination(InputKey.C)));
+        }
     }
 }

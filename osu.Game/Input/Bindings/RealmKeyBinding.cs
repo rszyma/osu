@@ -24,9 +24,21 @@ namespace osu.Game.Input.Bindings
         [Ignored]
         public KeyCombination KeyCombination
         {
-            get => KeyCombinationString;
+            get
+            {
+                string combination = KeyCombinationString;
+                var current = parsed;
+
+                // Each key press reads the combinations of all bindings, and parsing them again would allocate about 65 KB.
+                if (current?.String != combination)
+                    parsed = current = new ParsedCombination(combination, combination);
+
+                return current.Combination;
+            }
             set => KeyCombinationString = value.ToString();
         }
+
+        private ParsedCombination? parsed;
 
         /// <summary>
         /// The resultant action which is triggered by this binding.
@@ -77,5 +89,7 @@ namespace osu.Game.Input.Bindings
 
             return Enum.ToObject(actionType, ActionInt);
         }
+
+        private record ParsedCombination(string String, KeyCombination Combination);
     }
 }
