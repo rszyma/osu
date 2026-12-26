@@ -34,9 +34,15 @@ namespace osu.Game.Performance
             Logger.Log("Starting high performance session");
 
             originalGCMode = GCSettings.LatencyMode;
-            GCSettings.LatencyMode = GCLatencyMode.LowLatency;
+
+            // LowLatency collects gen0 every 256 KB no matter which budget was configured. A key press allocates enough
+            // for every third one to wait for a collection before it is judged.
+            // With a large budget, there are no collections during most beatmaps in the normal mode.
+            if (Environment.GetEnvironmentVariable("DOTNET_GCgen0size") == null)
+                GCSettings.LatencyMode = GCLatencyMode.LowLatency;
 
             // Without doing this, the new GC mode won't kick in until the next GC, which could be at a more noticeable point in time.
+            // In the normal mode, this makes the whole budget available to the session.
             GC.Collect(0);
         }
 
