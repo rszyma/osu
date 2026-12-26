@@ -30,6 +30,16 @@ namespace osu.Game.Localisation
         public static LocalisableString FrameLimiter => new TranslatableString(getKey(@"frame_limiter"), @"Frame limiter");
 
         /// <summary>
+        /// "Set by frame pacing"
+        /// </summary>
+        public static LocalisableString FrameLimiterSetByFramePacing => new TranslatableString(getKey(@"frame_limiter_set_by_frame_pacing"), @"Set by frame pacing");
+
+        /// <summary>
+        /// "Frame pacing draws each frame just in time for the display. More frames would not lower the latency."
+        /// </summary>
+        public static LocalisableString FramePacingNote => new TranslatableString(getKey(@"frame_pacing_note"), @"Frame pacing draws each frame just in time for the display. More frames would not lower the latency.");
+
+        /// <summary>
         /// "Threading mode"
         /// </summary>
         public static LocalisableString ThreadingMode => new TranslatableString(getKey(@"threading_mode"), @"Threading mode");
