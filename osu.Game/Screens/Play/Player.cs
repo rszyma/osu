@@ -573,6 +573,14 @@ namespace osu.Game.Screens.Play
                 host.LogGameState(DrawableRuleset.IsPaused.Value ? "paused" : DrawableRuleset.HasReplayLoaded.Value ? "replay" : "playing");
         }
 
+        protected override void UpdateAfterChildren()
+        {
+            base.UpdateAfterChildren();
+
+            if (LoadedBeatmapSuccessfully)
+                host.LogGameTime(DrawableRuleset.FrameStableClock.CurrentTime);
+        }
+
         private void updateSampleDisabledState()
         {
             samplePlaybackDisabled.Value = DrawableRuleset.FrameStableClock.IsCatchingUp.Value || GameplayClockContainer.IsPaused.Value;
