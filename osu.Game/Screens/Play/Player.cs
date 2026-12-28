@@ -1140,11 +1140,14 @@ namespace osu.Game.Screens.Play
                 return;
 
             Alpha = 0;
+            // The first update of everything on this screen takes long. While it is hidden, nobody sees that.
+            AlwaysPresent = true;
             this
                 .ScaleTo(0.7f)
                 .ScaleTo(1, 750, Easing.OutQuint)
                 .Delay(250)
-                .FadeIn(250);
+                .FadeIn(250)
+                .OnComplete(_ => AlwaysPresent = false);
 
             ApplyToBackground(b =>
             {
@@ -1312,6 +1315,8 @@ namespace osu.Game.Screens.Play
 
         private void fadeOut()
         {
+            AlwaysPresent = false;
+
             if (!skipExitTransition)
                 this.FadeOut(250);
 
