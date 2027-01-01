@@ -287,7 +287,10 @@ namespace osu.Game.Rulesets.Osu.Objects.Drawables
         public override void OnKilled()
         {
             base.OnKilled();
-            SliderBody?.RecyclePath();
+
+            // A pooled slider draws its next path with the same resources, so only as many are kept as sliders were visible at once.
+            if (!IsInPool)
+                SliderBody?.RecyclePath();
         }
 
         protected override void CheckForResult(bool userTriggered, double timeOffset)
